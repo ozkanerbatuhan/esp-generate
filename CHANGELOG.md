@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Refuse a project name that Cargo does not accept as a package name, instead of generating a project that cannot be built (#393)
+
 ### Removed
 
 ## [2.1.0] - 2026-12-21

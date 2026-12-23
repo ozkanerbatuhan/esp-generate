@@ -722,6 +722,9 @@ fn main() -> Result<()> {
     }
 
     let name = args.name.clone().unwrap();
+    if loaded.manifest.is_cargo_project() {
+        check_package_name(&name)?;
+    }
 
     let path = &args
         .output_path
@@ -1249,6 +1252,26 @@ fn process_options(loaded: &Loaded, template: &Template, args: &Args) -> Result<
     }
 }
 
+/// Refuse a project name that Cargo does not accept as a package name.
+///
+/// Only the ASCII part of Cargo's rule is checked, so a name that Cargo accepts
+/// is never refused here.
+fn check_package_name(name: &str) -> Result<()> {
+    if name.is_empty() {
+        bail!("The project name must not be empty");
+    }
+    if name.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+        bail!("Invalid project name `{name}`: it must start with a letter or `_`");
+    }
+    if let Some(c) = name
+        .chars()
+        .find(|c| c.is_ascii() && !c.is_ascii_alphanumeric() && !matches!(c, '-' | '_'))
+    {
+        bail!("Invalid project name `{name}`: use letters, numbers, `-` or `_` instead of `{c}`");
+    }
+    Ok(())
+}
+
 fn should_initialize_git_repo(mut path: &Path) -> bool {
     loop {
         let dotgit_path = path.join(".git");
@@ -1414,6 +1437,25 @@ mod test {
                 machinery,
                 "`{path}` is emitted iff it is not template machinery"
             );
+        }
+    }
+
+    #[test]
+    fn names_that_cargo_refuses_are_refused() {
+        for name in [
+            "",
+            "my project",
+            "1abc",
+            "-x",
+            "foo.bar",
+            "a+b",
+            "a/b",
+            "a\\b",
+        ] {
+            assert!(check_package_name(name).is_err(), "`{name}`");
+        }
+        for name in ["my-esp-project", "blinky_2", "_a", "größe"] {
+            assert!(check_package_name(name).is_ok(), "`{name}`");
         }
     }
 
